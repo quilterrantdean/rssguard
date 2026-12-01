@@ -1,4 +1,4 @@
-﻿// LibMaker.cpp: 定义控制台应用程序的入口点。
+// LibMaker.cpp: 定义控制台应用程序的入口点。
 //
 
 #include "stdafx.h"
@@ -3098,12 +3098,14 @@ HRESULT BuildYY_ThunksLibraries2(CStringW _szYY_ThunksFilePath, CStringW _szSDK_
 		if (FAILED(_hr))
 			break;
 
+		auto* _pLib = &_Lib;
 		_TaskWait.Lock();
 		_TaskRunner.PostTask(
-			[&]()
+			[&_hr, &_TaskWait, &_TaskBuildLibWaitRunner, &_szOutputDirPath, &_szSDK_DirPath, &_szYY_ThunksFilePath, _Machine, _pLib]()
 			{
+				auto& _Lib = *_pLib;
 				RunOnExit(
-					[&]
+					[&_TaskWait]
 					{
 						_TaskWait.Unlock();
 					});
@@ -3225,49 +3227,53 @@ HRESULT BuildYY_ThunksLibraries2(CStringW _szYY_ThunksFilePath, CStringW _szSDK_
 				auto _Exports = _Lib.second.GetExports(_Machine);
 				auto _cExports =  _Exports.size();
 				TaskWait _TaskBuildLibWait;
+				auto _fnBuildLib = [&_hr](const CString& _szOutLibPath, const std::pair<const CStringA, CStringA>& _ExportDef)
+					{
+						auto _szTmpDef = _szOutLibPath + CStringW(_ExportDef.first) + L".def";
+						auto _szTmpDefLib = _szTmpDef + L".lib";
+
+						auto _lStatus = WriteFileData(_szTmpDef, _ExportDef.second.GetString(), _ExportDef.second.GetLength());
+						if (_lStatus != ERROR_SUCCESS)
+						{
+							_hr = __HRESULT_FROM_WIN32(_lStatus);
+							wprintf(L"%s 失败，hr = 0x%.8X\n", _szTmpDef.GetString(), _hr);
+							return _hr;
+						}
+
+						CStringW _szCommandLine;
+						LPCWSTR _szMachineOpt = (_Machine == IMAGE_FILE_MACHINE_I386) ? L"X86"
+							: (_Machine == IMAGE_FILE_MACHINE_AMD64) ? L"X64"
+							: (_Machine == IMAGE_FILE_MACHINE_ARM64) ? L"ARM64"
+							: L"ARM";
+						_szCommandLine.Format(LR"(link /lib /MACHINE:%s /DEF:"%s" /Out:"%s")", _szMachineOpt, _szTmpDef.GetString(), _szTmpDefLib.GetString());
+						_lStatus = RunCmd(nullptr, _szCommandLine);
+						if (_lStatus != ERROR_SUCCESS)
+						{
+							_hr = __HRESULT_FROM_WIN32(_lStatus);
+							wprintf(L"%s 失败，hr = 0x%.8X\n", _szCommandLine.GetString(), _hr);
+							return _hr;
+						}
+						DeleteFileW(_szTmpDef);
+						DeleteFileW(_szTmpDef + L".exp");
+
+						return S_OK;
+					};
 
 				for (auto& _ExportDef : _Exports)
 				{
-					auto _fnBuildLib = [&_hr](const CString& _szOutLibPath, const decltype(_ExportDef)& _ExportDef)
-						{
-							auto _szTmpDef = _szOutLibPath + CStringW(_ExportDef.first) + L".def";
-							auto _szTmpDefLib = _szTmpDef + L".lib";
-
-							auto _lStatus = WriteFileData(_szTmpDef, _ExportDef.second.GetString(), _ExportDef.second.GetLength());
-							if (_lStatus != ERROR_SUCCESS)
-							{
-								_hr = __HRESULT_FROM_WIN32(_lStatus);
-								wprintf(L"%s 失败，hr = 0x%.8X\n", _szTmpDef.GetString(), _hr);
-								return _hr;
-							}
-
-							CStringW _szCommandLine;
-							_szCommandLine.Format(LR"(link /lib /DEF:"%s" /Out:"%s")", _szTmpDef.GetString(), _szTmpDefLib.GetString());
-							_lStatus = RunCmd(nullptr, _szCommandLine);
-							if (_lStatus != ERROR_SUCCESS)
-							{
-								_hr = __HRESULT_FROM_WIN32(_lStatus);
-								wprintf(L"%s 失败，hr = 0x%.8X\n", _szCommandLine.GetString(), _hr);
-								return _hr;
-							}
-							DeleteFileW(_szTmpDef);
-							DeleteFileW(_szTmpDef + L".exp");
-
-							return S_OK;
-						};
-
 					if (--_cExports == 0)
 					{
 						_fnBuildLib(_szOutLibPath, _ExportDef);
 					}
 					else
 					{
+						auto* _pExportDef = &_ExportDef;
 						_TaskBuildLibWait.Lock();
 						_TaskBuildLibWaitRunner.PostTask(
-							[&]()
+							[&_hr, &_TaskBuildLibWait, &_szOutLibPath, &_fnBuildLib, _pExportDef]()
 							{
 								RunOnExit(
-									[&]
+									[&_TaskBuildLibWait]
 									{
 										_TaskBuildLibWait.Unlock();
 									});
@@ -3275,7 +3281,7 @@ HRESULT BuildYY_ThunksLibraries2(CStringW _szYY_ThunksFilePath, CStringW _szSDK_
 								if (FAILED(_hr))
 									return _hr;
 
-								return _fnBuildLib(_szOutLibPath, _ExportDef);
+								return _fnBuildLib(_szOutLibPath, *_pExportDef);
 							});
 					}
 				}

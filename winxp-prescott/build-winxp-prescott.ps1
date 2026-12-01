@@ -300,6 +300,15 @@ if (-not (Test-Path (Join-Path $YYLibDir "kernel32.lib"))) {
       throw "Windows SDK um\x86 directory not found: $sdkUmX86"
     }
     Invoke-Checked $LibMakerExe @("/PREFIX:YY_Thunks_", "BuildYY_ThunksLibraries", $yyWinXPObj, $sdkUmX86, $YYLibDir)
+    $k32Path = Join-Path $YYLibDir "kernel32.lib"
+    if (-not (Test-Path $k32Path)) {
+      throw "YY-Thunks kernel32.lib was not created at $k32Path"
+    }
+    $k32Members = (& lib.exe /nologo /list $k32Path) -join "`n"
+    if ($k32Members -notmatch 'KERNEL32\.dll') {
+      throw "YY-Thunks kernel32.lib is missing KERNEL32.dll import members!"
+    }
+    Write-Host "Verified YY-Thunks kernel32.lib ($([Math]::Round((Get-Item $k32Path).Length / 1KB)) KB)."
   }
   finally {
     $env:INCLUDE = $yyIncSaved
