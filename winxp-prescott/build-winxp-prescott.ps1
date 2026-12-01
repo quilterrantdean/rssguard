@@ -518,7 +518,7 @@ $env:PATH = "$(Join-Path $PrefixDir 'bin');$(Join-Path $PrefixDir 'lib\mariadb')
 $qtMakeTool = if (Get-Command jom -ErrorAction SilentlyContinue) { "jom" } else { "nmake" }
 Write-Host "Using Qt build make tool: $qtMakeTool"
 
-if ($SkipQtIfPresent -and (Test-Path $QtCoreDll) -and (Test-Path $QtQmlDll) -and (Test-Path $QSqlMysqlDll)) {
+if ($SkipQtIfPresent -and (Test-Path $QtCoreDll) -and (Test-Path $QtQmlDll) -and (Test-Path $QSqlMysqlDll) -and -not (Test-Path (Join-Path $QtInstallDir "plugins\mediaservice\wmfengine.dll"))) {
   Write-Host "Using cached Qt 5.15.19 at $QtInstallDir"
 }
 else {
@@ -609,7 +609,12 @@ QMAKE_LIBS                           += kernel32.lib
   foreach ($mod in @("qtdeclarative", "qtsvg", "qtimageformats", "qtmultimedia", "qtwinextras", "qttools", "qttranslations")) {
     $modBuild = Join-Path $QtBuildRoot $mod
     New-Item -ItemType Directory -Force -Path $modBuild | Out-Null
-    Invoke-Checked $qmakeExe @((Join-Path $QtSrcRoot $mod)) $modBuild
+    $qmakeArgs = @((Join-Path $QtSrcRoot $mod))
+    if ($mod -eq "qtmultimedia") {
+      # Disable Vista+ Media Foundation (wmf) and Enhanced Video Renderer (evr) so dsengine uses XP-native DirectShow + VMR9.
+      $qmakeArgs += @("--", "-no-evr", "-no-wmf")
+    }
+    Invoke-Checked $qmakeExe $qmakeArgs $modBuild
     Invoke-Checked $qtMakeTool @() $modBuild
     Invoke-Checked "nmake" @("install") $modBuild
   }
@@ -661,10 +666,19 @@ Write-Host "=== Stage 6: Preparing Windows XP Go SDK ==="
 $goOrig = (Get-Command go -ErrorAction Stop).Source
 $goOrigRoot = (& $goOrig env GOROOT).Trim()
 $GoXpRoot = Join-Path $WorkRoot "go-xp"
-if (-not (Test-Path (Join-Path $GoXpRoot "bin\go.exe"))) {
+$GoXpStamp = Join-Path $GoXpRoot ".xp-patched-v1"
+if (-not (Test-Path $GoXpStamp)) {
+  if (Test-Path $GoXpRoot) {
+    Remove-Item -Path $GoXpRoot -Recurse -Force
+  }
   Write-Host "Copying Go SDK from $goOrigRoot to $GoXpRoot..."
   Copy-Item -Path $goOrigRoot -Destination $GoXpRoot -Recurse -Force
   Invoke-Checked "python" @((Join-Path $PSScriptRoot "patch-go-winxp.py"), $GoXpRoot)
+  $env:GOROOT = $GoXpRoot
+  $env:CGO_ENABLED = "0"
+  Write-Host "Rebuilding patched Go linker (cmd/link) for PE 5.01..."
+  Invoke-Checked (Join-Path $GoXpRoot "bin\go.exe") @("install", "cmd/link")
+  Set-Content -Path $GoXpStamp -Value "ok" -Encoding ASCII
 }
 
 $env:GOROOT = $GoXpRoot

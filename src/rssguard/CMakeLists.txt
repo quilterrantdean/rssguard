@@ -62,6 +62,9 @@ elseif(WIN32)
     shell32
     odbc32
   )
+  if(CMAKE_SYSTEM_VERSION VERSION_LESS "6.0")
+    target_link_options(app PRIVATE "/SUBSYSTEM:WINDOWS,5.01")
+  endif()
 endif()
 
 if(WIN32 AND NOT BUILD_MSYS2)

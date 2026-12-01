@@ -12,6 +12,8 @@ set(CMAKE_AR "lib" CACHE FILEPATH "Archiver")
 
 # Override MSVC default subsystem flags so both GUI and console executables target Windows XP (5.01).
 set(CMAKE_USER_MAKE_RULES_OVERRIDE "${CMAKE_CURRENT_LIST_DIR}/rules-override.cmake")
+set(CMAKE_USER_MAKE_RULES_OVERRIDE_C "${CMAKE_CURRENT_LIST_DIR}/rules-override.cmake")
+set(CMAKE_USER_MAKE_RULES_OVERRIDE_CXX "${CMAKE_CURRENT_LIST_DIR}/rules-override.cmake")
 
 # Use static CRT (/MT) paired with VC-LTL5 (5.1.2600.0) so all binaries bind to Windows XP's msvcrt.dll
 # and route STL/Win32 calls through YY-Thunks without shipping vcruntime140/msvcp140.
