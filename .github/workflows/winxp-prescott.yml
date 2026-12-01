@@ -1,0 +1,63 @@
+name: RSS Guard Windows XP (Pentium 4 HT Prescott)
+
+on:
+  push:
+    branches: ["*"]
+  pull_request:
+    branches: ["*"]
+  workflow_dispatch:
+
+concurrency:
+  group: winxp-prescott-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-winxp-prescott:
+    name: Build Windows XP x86 (Pentium 4 HT Prescott)
+    runs-on: windows-2022
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Go (>= 1.26)
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.27.4"
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Ensure NASM is installed
+        shell: pwsh
+        run: |
+          if (-not (Get-Command nasm -ErrorAction SilentlyContinue)) {
+            choco install nasm -y --no-progress
+          }
+
+      - name: Cache Qt 5.15.19 XP Prescott SDK & vendored prefix
+        id: cache-qt-xp
+        uses: actions/cache@v4
+        with:
+          path: |
+            build-xp/qt5-xp-prescott
+            build-xp/prefix
+            build-xp/yy-thunks
+            build-xp/tools
+          key: winxp-prescott-qt5.15.19-v1-${{ hashFiles('winxp-prescott/**', 'third_party/zlib/**', 'third_party/openssl/**', 'third_party/mariadb-connector-c/**', 'third_party/vc-ltl5/**', 'third_party/yy-thunks/**', 'third_party/libmaker/**') }}
+
+      - name: Build Windows XP (Pentium 4 HT Prescott)
+        shell: pwsh
+        run: |
+          & .\winxp-prescott\build-winxp-prescott.ps1 -SkipQtIfPresent
+
+      - name: Upload Windows XP Prescott artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: rssguard-winxp-prescott
+          path: |
+            build-xp/rssguard-build/*.7z
+            build-xp/rssguard-build/*.exe
+          if-no-files-found: error

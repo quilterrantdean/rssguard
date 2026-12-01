@@ -106,6 +106,10 @@ void populateProcessUsage(ProcessSnapshot& process, bool current_process) {
                     ? GetCurrentProcess()
                     : OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, process.m_processId);
 
+  if (!current_process && handle == nullptr && GetLastError() == ERROR_INVALID_PARAMETER) {
+    handle = OpenProcess(PROCESS_QUERY_INFORMATION | PROCESS_VM_READ, FALSE, process.m_processId);
+  }
+
   if (handle == nullptr) {
     process.m_queryError = GetLastError();
     return;

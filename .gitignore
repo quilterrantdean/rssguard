@@ -23,6 +23,7 @@ aqtinstall.log
 .vs
 build-dir/
 build/
+build-xp/
 docs/build
 docs/html
 resources/scripts/qxmpp
@@ -30,3 +31,9 @@ resources/scripts/standalone/*/vendor
 tmp/
 benchmark-results*/
 docs/implementation-guide*/
+
+# Track vendored Windows build tools and third_party dependencies.
+!resources/scripts/7za/**
+!resources/scripts/nsis/**
+!resources/scripts/libmpv/**
+!third_party/**
