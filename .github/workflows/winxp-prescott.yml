@@ -74,20 +74,6 @@ jobs:
             exit $rc
           }
 
-      - name: Report failure log tail on PR
-        if: failure() && github.event_name == 'pull_request'
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-          GH_REPO: ${{ github.repository }}
-        shell: pwsh
-        run: |
-          if (Test-Path build-xp\build.log) {
-            $tail = (Get-Content build-xp\build.log -Tail 120) -join "`n"
-            $body = "### Build failure log tail (run ``${{ github.run_id }}``)`n`n``````text`n$tail`n``````"
-            $body | gh pr comment $PR_NUMBER --repo $GH_REPO --body-file -
-          }
-
       - name: Upload Windows XP Prescott artifacts
         uses: actions/upload-artifact@v4
         with:
