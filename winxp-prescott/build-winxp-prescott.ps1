@@ -385,7 +385,17 @@ if (-not ($libucrtCheck | Where-Object { $_ -match '\b_gmtime\b' })) {
   throw "VC-LTL5 libucrt.lib is missing _gmtime! Found: $($libucrtCheck -join ', ')"
 }
 
-# Quick smoke check: verify VC-LTL5 + YY-Thunks link with clang-cl + link.exe (both EXE and minimal DLL)
+# Activate VC-LTL5 (5.1.2600.0) and YY-Thunks (5.1.2600.0 x86) globally for all following stages!
+$env:WindowsTargetPlatformMinVersion = "5.1.2600.0"
+$env:SupportLTL = "msvcrt"
+$env:VC_LTL_Root = $VCLTLRoot
+& (Join-Path $VCLTLRoot "config\config.ps1")
+$env:LIB = "$YYLibDir;$env:LIB"
+
+Write-Host "Active INCLUDE = $env:INCLUDE"
+Write-Host "Active LIB     = $env:LIB"
+
+# Quick smoke check: verify activated VC-LTL5 + YY-Thunks link with clang-cl + link.exe (both EXE and minimal DLL)
 $smokeDir = Join-Path $WorkRoot "smoke-test"
 New-Item -ItemType Directory -Force -Path $smokeDir | Out-Null
 $smokeC = Join-Path $smokeDir "smoke.c"
@@ -400,16 +410,6 @@ $smokeDll = Join-Path $smokeDir "smokedll.dll"
 Set-Content -Path $smokeDllC -Value "#include <string.h>`n__declspec(dllexport) int foo(const char* s){ return (int)strlen(s); }`n" -Encoding ASCII
 Invoke-Checked "clang-cl" @("-m32", "/clang:-march=prescott", "/clang:-mtune=prescott", "/clang:-mfpmath=sse", "/MT", "/O2", "/c", $smokeDllC, "/Fo$smokeDllObj")
 Invoke-Checked "link.exe" (@("/nologo", "/DLL", "/MACHINE:X86") + ($YYDllLinkFlags -split ' ') + @($smokeDllObj, "kernel32.lib", "/OUT:$smokeDll"))
-
-# Activate VC-LTL5 (5.1.2600.0) and YY-Thunks (5.1.2600.0 x86) globally for all following stages!
-$env:WindowsTargetPlatformMinVersion = "5.1.2600.0"
-$env:SupportLTL = "msvcrt"
-$env:VC_LTL_Root = $VCLTLRoot
-& (Join-Path $VCLTLRoot "config\config.ps1")
-$env:LIB = "$YYLibDir;$env:LIB"
-
-Write-Host "Active INCLUDE = $env:INCLUDE"
-Write-Host "Active LIB     = $env:LIB"
 
 $ToolchainFile = Join-Path $PSScriptRoot "toolchain-clangcl-winxp-prescott.cmake"
 
