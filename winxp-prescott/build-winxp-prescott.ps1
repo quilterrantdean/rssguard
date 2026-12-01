@@ -512,6 +512,11 @@ Write-Host "=== Stage 5: Qt 5.15.19 LTS (WinXP + Prescott) ==="
 $QtCoreDll = Join-Path $QtInstallDir "bin\Qt5Core.dll"
 $QSqlMysqlDll = Join-Path $QtInstallDir "plugins\sqldrivers\qsqlmysql.dll"
 
+# Ensure Qt build tools (qvkgen, moc, rcc, lrelease, etc.) can load zlib.dll / OpenSSL / MariaDB DLLs during Stage 5.
+$env:PATH = "$(Join-Path $PrefixDir 'bin');$(Join-Path $PrefixDir 'lib\mariadb');$env:PATH"
+$qtMakeTool = if (Get-Command jom -ErrorAction SilentlyContinue) { "jom" } else { "nmake" }
+Write-Host "Using Qt build make tool: $qtMakeTool"
+
 if ($SkipQtIfPresent -and (Test-Path $QtCoreDll) -and (Test-Path $QSqlMysqlDll)) {
   Write-Host "Using cached Qt 5.15.19 at $QtInstallDir"
 }
@@ -581,6 +586,7 @@ QMAKE_LIBS                           += kernel32.lib
       "-opensource", "-confirm-license",
       "-release", "-shared",
       "-platform", "win32-clang-msvc",
+      "-make-tool", $qtMakeTool,
       "-opengl", "desktop", "-no-angle",
       "-sse2", "-sse3", "-no-ssse3", "-no-sse4.1", "-no-sse4.2", "-no-avx", "-no-avx2", "-no-avx512",
       "-system-zlib",
@@ -594,7 +600,7 @@ QMAKE_LIBS                           += kernel32.lib
       "-nomake", "examples", "-nomake", "tests"
     ) $qtBaseBuild
 
-    Invoke-Checked "nmake" @() $qtBaseBuild
+    Invoke-Checked $qtMakeTool @() $qtBaseBuild
     Invoke-Checked "nmake" @("install") $qtBaseBuild
   }
 
@@ -603,7 +609,7 @@ QMAKE_LIBS                           += kernel32.lib
     $modBuild = Join-Path $QtBuildRoot $mod
     New-Item -ItemType Directory -Force -Path $modBuild | Out-Null
     Invoke-Checked $qmakeExe @((Join-Path $QtSrcRoot $mod)) $modBuild
-    Invoke-Checked "nmake" @() $modBuild
+    Invoke-Checked $qtMakeTool @() $modBuild
     Invoke-Checked "nmake" @("install") $modBuild
   }
 

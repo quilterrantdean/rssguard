@@ -36,7 +36,7 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Ensure NASM, Ninja, and Strawberry Perl are installed
+      - name: Ensure NASM, Ninja, jom, and Strawberry Perl are installed
         shell: pwsh
         run: |
           if (-not (Get-Command nasm -ErrorAction SilentlyContinue)) {
@@ -47,6 +47,12 @@ jobs:
           }
           if (-not (Test-Path "C:\Strawberry\perl\bin\perl.exe")) {
             choco install strawberryperl -y --no-progress
+          }
+          if (-not (Get-Command jom -ErrorAction SilentlyContinue)) {
+            choco install jom -y --no-progress
+            if ($LASTEXITCODE -ne 0) {
+              Write-Warning "choco install jom failed; build will fall back to nmake."
+            }
           }
 
       - name: Cache Qt 5.15.19 XP Prescott SDK & vendored prefix
