@@ -1,0 +1,17 @@
+<!--
+SPDX-FileCopyrightText: 2010 Jeremy Lainé <jeremy.laine@m4x.org>
+
+SPDX-License-Identifier: CC0-1.0
+-->
+
+<!DOCTYPE RCC><RCC version="1.0">
+<qresource>
+    <file>test.bmp</file>
+    <file>test.gif</file>
+    <file>test.jpg</file>
+    <file>test.mng</file>
+    <file>test.png</file>
+    <file>test.svg</file>
+    <file>test.xpm</file>
+</qresource>
+</RCC>

@@ -1,0 +1,3 @@
+# Force Windows XP (5.01) subsystem versions for both WIN32 and console executables.
+set(CMAKE_CREATE_WIN32_EXE "/SUBSYSTEM:WINDOWS,5.01" CACHE STRING "" FORCE)
+set(CMAKE_CREATE_CONSOLE_EXE "/SUBSYSTEM:CONSOLE,5.01" CACHE STRING "" FORCE)

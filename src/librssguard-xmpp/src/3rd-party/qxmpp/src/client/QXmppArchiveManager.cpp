@@ -1,0 +1,136 @@
+// SPDX-FileCopyrightText: 2010 Jeremy Lainé <jeremy.laine@m4x.org>
+//
+// SPDX-License-Identifier: LGPL-2.1-or-later
+
+#include "QXmppArchiveManager.h"
+
+#include "QXmppArchiveIq.h"
+#include "QXmppClient.h"
+#include "QXmppConstants_p.h"
+#include "QXmppTask.h"
+#include "QXmppUtils.h"
+
+#include "StringLiterals.h"
+
+#include <QDomElement>
+
+using namespace QXmpp::Private;
+
+/// \cond
+QStringList QXmppArchiveManager::discoveryFeatures() const
+{
+    // XEP-0036: Message Archiving
+    return { staticString(ns_archive) };
+}
+
+bool QXmppArchiveManager::handleStanza(const QDomElement &element)
+{
+    auto tag = iqPayloadXmlTag(element);
+
+    if (tag == PayloadXmlTag<QXmppArchiveChatIq>) {
+        QXmppArchiveChatIq archiveIq;
+        archiveIq.parse(element);
+        Q_EMIT archiveChatReceived(archiveIq.chat(), archiveIq.resultSetReply());
+        return true;
+    } else if (tag == PayloadXmlTag<QXmppArchiveListIq>) {
+        QXmppArchiveListIq archiveIq;
+        archiveIq.parse(element);
+        Q_EMIT archiveListReceived(archiveIq.chats(), archiveIq.resultSetReply());
+        return true;
+    } else if (tag == PayloadXmlTag<QXmppArchivePrefIq>) {
+        // TODO: handle preference iq
+        QXmppArchivePrefIq archiveIq;
+        archiveIq.parse(element);
+        return true;
+    }
+
+    return false;
+}
+/// \endcond
+
+///
+/// Retrieves the list of available collections. Once the results are
+/// received, the archiveListReceived() signal will be emitted.
+///
+/// \param jid JID you want conversations with.
+/// \param start Optional start time.
+/// \param end Optional end time.
+/// \param rsm Optional Result Set Management query
+///
+void QXmppArchiveManager::listCollections(const QString &jid, const QDateTime &start,
+                                          const QDateTime &end, const QXmppResultSetQuery &rsm)
+{
+    QXmppArchiveListIq packet;
+    packet.setResultSetQuery(rsm);
+    packet.setWith(jid);
+    packet.setStart(start);
+    packet.setEnd(end);
+    client()->send(std::move(packet));
+}
+
+/// \overload
+///
+/// Retrieves the list of available collections. Once the results are
+/// received, the archiveListReceived() signal will be emitted.
+///
+/// \param jid JID you want conversations with.
+/// \param start Start time.
+/// \param end End time.
+/// \param max Maximum number of collections to list.
+///
+void QXmppArchiveManager::listCollections(const QString &jid, const QDateTime &start, const QDateTime &end, int max)
+{
+    QXmppResultSetQuery rsm;
+    rsm.setMax(max);
+    listCollections(jid, start, end, rsm);
+}
+
+///
+/// Removes the specified collection(s).
+///
+/// \param jid The JID of the collection
+/// \param start Optional start time.
+/// \param end Optional end time.
+///
+void QXmppArchiveManager::removeCollections(const QString &jid, const QDateTime &start, const QDateTime &end)
+{
+    QXmppArchiveRemoveIq packet;
+    packet.setType(QXmppIq::Set);
+    packet.setWith(jid);
+    packet.setStart(start);
+    packet.setEnd(end);
+    client()->send(std::move(packet));
+}
+
+///
+/// Retrieves the specified collection. Once the results are received,
+/// the archiveChatReceived() will be emitted.
+///
+/// \param jid The JID of the collection
+/// \param start The start time of the collection.
+/// \param rsm Optional Result Set Management query
+///
+void QXmppArchiveManager::retrieveCollection(const QString &jid, const QDateTime &start, const QXmppResultSetQuery &rsm)
+{
+    QXmppArchiveRetrieveIq packet;
+    packet.setResultSetQuery(rsm);
+    packet.setStart(start);
+    packet.setWith(jid);
+    client()->send(std::move(packet));
+}
+
+/// \overload
+///
+/// Retrieves the specified collection. Once the results are received,
+/// the archiveChatReceived() will be emitted.
+///
+/// \param jid The JID of the collection
+/// \param start The start time of the collection.
+/// \param max Maximum number of messages to retrieve.
+///
+void QXmppArchiveManager::retrieveCollection(const QString &jid, const QDateTime &start, int max)
+{
+    QXmppResultSetQuery rsm;
+    rsm.setMax(max);
+    retrieveCollection(jid, start, rsm);
+}
