@@ -73,7 +73,16 @@ if (-not $vsPath) {
 $devShell = Join-Path $vsPath "Common7\Tools\Launch-VsDevShell.ps1"
 & $devShell -Arch x86 -HostArch amd64 -SkipAutomaticLocation
 
-# Prefer 64-bit host LLVM (clang-cl / lld-link / llvm-lib) if available; fallback to VS LLVM.
+# Add VS-bundled CMake/Ninja if present, and prefer 64-bit host LLVM (clang-cl / lld-link / llvm-lib).
+foreach ($vsToolDir in @(
+  (Join-Path $vsPath "Common7\IDE\CommonExtensions\Microsoft\CMake\Ninja"),
+  (Join-Path $vsPath "Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin")
+)) {
+  if (Test-Path $vsToolDir) {
+    $env:PATH = "$vsToolDir;$env:PATH"
+  }
+}
+
 $llvmCandidates = @(
   "C:\Program Files\LLVM\bin",
   (Join-Path $vsPath "VC\Tools\Llvm\x64\bin"),
