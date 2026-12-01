@@ -396,7 +396,7 @@ $ToolchainFile = Join-Path $PSScriptRoot "toolchain-clangcl-winxp-prescott.cmake
 # ---------------------------------------------------------------------------
 Write-Host "=== Stage 2: Building zlib 1.3.1 ==="
 $ZlibBuild = Join-Path $WorkRoot "zlib-build"
-if (-not (Test-Path (Join-Path $PrefixDir "bin\zlib1.dll"))) {
+if (-not (Test-Path (Join-Path $PrefixDir "bin\zlib.dll"))) {
   Invoke-Checked "cmake" @(
     "-G", "Ninja",
     "-S", (Join-Path $RepoRoot "third_party\zlib"),
@@ -432,7 +432,6 @@ if (-not (Test-Path (Join-Path $OpenSslInstall "bin\libcrypto-3.dll"))) {
     "VC-WIN32",
     "shared",
     "no-tests",
-    "no-docs",
     "--prefix=$prefixFwd",
     "--openssldir=$prefixFwd/ssl"
   ) $OpenSslBuild
@@ -440,15 +439,15 @@ if (-not (Test-Path (Join-Path $OpenSslInstall "bin\libcrypto-3.dll"))) {
   # Patch generated NMake makefile to use clang-cl (Prescott), lld-link, llvm-lib, /MT, and XP 5.01 + YY-Thunks DLL entry.
   $mkPath = Join-Path $OpenSslBuild "makefile"
   $mk = Get-Content -Path $mkPath -Raw
-  $mk = $mk -replace '(?m)^CC=.*$', 'CC=clang-cl'
-  $mk = $mk -replace '(?m)^LD=.*$', 'LD=lld-link'
-  $mk = $mk -replace '(?m)^AR=.*$', 'AR=llvm-lib'
+  $mk = $mk -replace '(?m)^CC=.*$', 'CC="clang-cl"'
+  $mk = $mk -replace '(?m)^LD=.*$', 'LD="lld-link"'
+  $mk = $mk -replace '(?m)^AR=.*$', 'AR="llvm-lib"'
   $mk = $mk -replace '(?m)^CFLAGS=(.*)$', "CFLAGS=`$1 $PrescottCFlags"
   $mk = $mk -replace '/MD\b', '/MT'
   $mk = $mk -replace '/subsystem:console', '/SUBSYSTEM:CONSOLE,5.01 /OSVERSION:5.01'
   $mk = $mk -replace '(?m)^BIN_LDFLAGS=(.*)$', 'BIN_LDFLAGS=$1 /MACHINE:X86 /SUBSYSTEM:CONSOLE,5.01 /OSVERSION:5.01'
-  $mk = $mk -replace '(?m)^SHLIB_LDFLAGS=(.*)$', ('SHLIB_LDFLAGS=$1 /MACHINE:X86 ' + $YYDllLinkFlags)
-  $mk = $mk -replace '(?m)^DSO_LDFLAGS=(.*)$', ('DSO_LDFLAGS=$1 /MACHINE:X86 ' + $YYDllLinkFlags)
+  $mk = $mk -replace '(?m)^LIB_LDFLAGS=(.*)$', ('LIB_LDFLAGS=$1 /MACHINE:X86 /SUBSYSTEM:WINDOWS,5.01 /OSVERSION:5.01 ' + $YYDllLinkFlags)
+  $mk = $mk -replace '(?m)^DSO_LDFLAGS=(.*)$', ('DSO_LDFLAGS=$1 /MACHINE:X86 /SUBSYSTEM:WINDOWS,5.01 /OSVERSION:5.01 ' + $YYDllLinkFlags)
   Set-Content -Path $mkPath -Value $mk -Encoding ASCII
 
   Invoke-Checked "nmake" @("build_libs") $OpenSslBuild
