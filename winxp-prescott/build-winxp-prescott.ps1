@@ -510,6 +510,7 @@ if (-not (Test-Path (Join-Path $PrefixDir "lib\mariadb\libmariadb.lib")) -and -n
 # ---------------------------------------------------------------------------
 Write-Host "=== Stage 5: Qt 5.15.19 LTS (WinXP + Prescott) ==="
 $QtCoreDll = Join-Path $QtInstallDir "bin\Qt5Core.dll"
+$QtQmlDll = Join-Path $QtInstallDir "bin\Qt5Qml.dll"
 $QSqlMysqlDll = Join-Path $QtInstallDir "plugins\sqldrivers\qsqlmysql.dll"
 
 # Ensure Qt build tools (qvkgen, moc, rcc, lrelease, etc.) can load zlib.dll / OpenSSL / MariaDB DLLs during Stage 5.
@@ -517,7 +518,7 @@ $env:PATH = "$(Join-Path $PrefixDir 'bin');$(Join-Path $PrefixDir 'lib\mariadb')
 $qtMakeTool = if (Get-Command jom -ErrorAction SilentlyContinue) { "jom" } else { "nmake" }
 Write-Host "Using Qt build make tool: $qtMakeTool"
 
-if ($SkipQtIfPresent -and (Test-Path $QtCoreDll) -and (Test-Path $QSqlMysqlDll)) {
+if ($SkipQtIfPresent -and (Test-Path $QtCoreDll) -and (Test-Path $QtQmlDll) -and (Test-Path $QSqlMysqlDll)) {
   Write-Host "Using cached Qt 5.15.19 at $QtInstallDir"
 }
 else {
@@ -525,7 +526,7 @@ else {
   $QtBuildRoot = Join-Path $WorkRoot "qt5-build"
   New-Item -ItemType Directory -Force -Path $QtSrcRoot, $QtBuildRoot | Out-Null
 
-  $qtModules = @("qtbase", "qtsvg", "qtimageformats", "qtmultimedia", "qtwinextras", "qttools", "qttranslations")
+  $qtModules = @("qtbase", "qtdeclarative", "qtsvg", "qtimageformats", "qtmultimedia", "qtwinextras", "qttools", "qttranslations")
   foreach ($mod in $qtModules) {
     $modDir = Join-Path $QtSrcRoot $mod
     if (-not (Test-Path $modDir)) {
@@ -605,7 +606,7 @@ QMAKE_LIBS                           += kernel32.lib
   }
 
   $qmakeExe = Join-Path $QtInstallDir "bin\qmake.exe"
-  foreach ($mod in @("qtsvg", "qtimageformats", "qtmultimedia", "qtwinextras", "qttools", "qttranslations")) {
+  foreach ($mod in @("qtdeclarative", "qtsvg", "qtimageformats", "qtmultimedia", "qtwinextras", "qttools", "qttranslations")) {
     $modBuild = Join-Path $QtBuildRoot $mod
     New-Item -ItemType Directory -Force -Path $modBuild | Out-Null
     Invoke-Checked $qmakeExe @((Join-Path $QtSrcRoot $mod)) $modBuild
@@ -628,13 +629,13 @@ QMAKE_LIBS                           += kernel32.lib
       Join-Path $PrefixDir "lib"
     }
     Invoke-Checked $qmakeExe @(
+      (Join-Path $QtSrcRoot "qtbase\src\plugins\sqldrivers"),
       "--",
       "MYSQL_INCDIR=$mariaInc",
       "MYSQL_LIBDIR=$mariaLib",
-      "MYSQL_LIBS=-llibmariadb",
-      (Join-Path $QtSrcRoot "qtbase\src\plugins\sqldrivers")
+      "MYSQL_LIBS=-llibmariadb"
     ) $mysqlBuild
-    Invoke-Checked "nmake" @("sub-mysql") $mysqlBuild
+    Invoke-Checked $qtMakeTool @("sub-mysql") $mysqlBuild
     Invoke-Checked "nmake" @("sub-mysql-install_subtargets") $mysqlBuild
   }
 
