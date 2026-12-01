@@ -578,7 +578,7 @@ QMAKE_LFLAGS_DLL                      = /DLL $YYDllLinkFlags
       "/c", $configureBat,
       "-prefix", $QtInstallDir,
       "-opensource", "-confirm-license",
-      "-release", "-shared", "-static-runtime",
+      "-release", "-shared",
       "-platform", "win32-clang-msvc",
       "-opengl", "desktop", "-no-angle",
       "-sse2", "-sse3", "-no-ssse3", "-no-sse4.1", "-no-sse4.2", "-no-avx", "-no-avx2", "-no-avx512",
