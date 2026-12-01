@@ -388,14 +388,19 @@ if (-not ($libucrtCheck | Where-Object { $_ -match '\b_gmtime\b' })) {
 # Quick smoke check: verify VC-LTL5 + YY-Thunks link with clang-cl + link.exe (and log lld-link behavior)
 $smokeDir = Join-Path $WorkRoot "smoke-test"
 New-Item -ItemType Directory -Force -Path $smokeDir | Out-Null
-Set-Content -Path (Join-Path $smokeDir "smoke.c") -Value "#include <time.h>`n#include <windows.h>`nint main(void){ struct tm t; time_t x=0; gmtime_s(&t,&x); return (int)GetTickCount64(); }`n" -Encoding ASCII
-Invoke-Checked "clang-cl" @("-m32", "/clang:-march=prescott", "/clang:-mtune=prescott", "/clang:-mfpmath=sse", "/MT", "/c", (Join-Path $smokeDir "smoke.c"), "/Fo$(Join-Path $smokeDir 'smoke.obj')")
-& link.exe /nologo /MACHINE:X86 /SUBSYSTEM:CONSOLE,5.01 /OSVERSION:5.01 (Join-Path $smokeDir "smoke.obj") kernel32.lib /OUT:(Join-Path $smokeDir "smoke_msvc.exe")
-Write-Host "Smoke link.exe exit code: $LASTEXITCODE"
-if ($LASTEXITCODE -ne 0) {
+$smokeC = Join-Path $smokeDir "smoke.c"
+$smokeObj = Join-Path $smokeDir "smoke.obj"
+$smokeMsvc = Join-Path $smokeDir "smoke_msvc.exe"
+$smokeLld = Join-Path $smokeDir "smoke_lld.exe"
+Set-Content -Path $smokeC -Value "#include <time.h>`n#include <windows.h>`nint main(void){ struct tm t; time_t x=0; gmtime_s(&t,&x); return (int)GetTickCount64(); }`n" -Encoding ASCII
+Invoke-Checked "clang-cl" @("-m32", "/clang:-march=prescott", "/clang:-mtune=prescott", "/clang:-mfpmath=sse", "/MT", "/c", $smokeC, "/Fo$smokeObj")
+& link.exe /nologo /MACHINE:X86 /SUBSYSTEM:CONSOLE,5.01 /OSVERSION:5.01 "$smokeObj" kernel32.lib "/OUT:$smokeMsvc"
+$msvcExit = $LASTEXITCODE
+Write-Host "Smoke link.exe exit code: $msvcExit"
+if ($msvcExit -ne 0) {
   throw "Smoke test with link.exe failed!"
 }
-& lld-link /nologo /MACHINE:X86 /SUBSYSTEM:CONSOLE,5.01 /OSVERSION:5.01 (Join-Path $smokeDir "smoke.obj") kernel32.lib /OUT:(Join-Path $smokeDir "smoke_lld.exe")
+& lld-link /nologo /MACHINE:X86 /SUBSYSTEM:CONSOLE,5.01 /OSVERSION:5.01 "$smokeObj" kernel32.lib "/OUT:$smokeLld"
 Write-Host "Smoke lld-link exit code: $LASTEXITCODE"
 
 # Activate VC-LTL5 (5.1.2600.0) and YY-Thunks (5.1.2600.0 x86) globally for all following stages!
