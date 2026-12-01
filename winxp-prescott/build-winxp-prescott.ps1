@@ -420,7 +420,14 @@ if (-not (Test-Path (Join-Path $OpenSslInstall "bin\libcrypto-3.dll"))) {
   New-Item -ItemType Directory -Force -Path $OpenSslBuild | Out-Null
   $OpenSslSrc = Join-Path $RepoRoot "third_party\openssl"
   $prefixFwd = $OpenSslInstall -replace '\\', '/'
-  Invoke-Checked "perl" @(
+  $StrawberryPerl = "C:\Strawberry\perl\bin\perl.exe"
+  $PerlExe = if (Test-Path $StrawberryPerl) {
+    $env:PATH = "C:\Strawberry\perl\bin;$env:PATH"
+    $StrawberryPerl
+  } else {
+    "perl"
+  }
+  Invoke-Checked $PerlExe @(
     (Join-Path $OpenSslSrc "Configure"),
     "VC-WIN32",
     "shared",
