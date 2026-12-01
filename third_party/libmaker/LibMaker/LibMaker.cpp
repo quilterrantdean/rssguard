@@ -3227,7 +3227,7 @@ HRESULT BuildYY_ThunksLibraries2(CStringW _szYY_ThunksFilePath, CStringW _szSDK_
 				auto _Exports = _Lib.second.GetExports(_Machine);
 				auto _cExports =  _Exports.size();
 				TaskWait _TaskBuildLibWait;
-				auto _fnBuildLib = [&_hr](const CString& _szOutLibPath, const std::pair<const CStringA, CStringA>& _ExportDef)
+				auto _fnBuildLib = [&_hr, _Machine](const CString& _szOutLibPath, const std::pair<const CStringA, CStringA>& _ExportDef)
 					{
 						auto _szTmpDef = _szOutLibPath + CStringW(_ExportDef.first) + L".def";
 						auto _szTmpDefLib = _szTmpDef + L".lib";
