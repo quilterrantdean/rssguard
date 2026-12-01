@@ -447,8 +447,9 @@ if (-not (Test-Path (Join-Path $OpenSslInstall "bin\libcrypto-3.dll"))) {
   $mk = $mk -replace '/MD\b', '/MT'
   $mk = $mk -replace '/subsystem:console', '/SUBSYSTEM:CONSOLE,5.01 /OSVERSION:5.01'
   $mk = $mk -replace '(?m)^BIN_LDFLAGS=(.*)$', 'BIN_LDFLAGS=$1 /MACHINE:X86 /SUBSYSTEM:CONSOLE,5.01 /OSVERSION:5.01'
-  $mk = $mk -replace '(?m)^LIB_LDFLAGS=(.*)$', ('LIB_LDFLAGS=$1 /MACHINE:X86 /SUBSYSTEM:WINDOWS,5.01 /OSVERSION:5.01 ' + $YYDllLinkFlags)
-  $mk = $mk -replace '(?m)^DSO_LDFLAGS=(.*)$', ('DSO_LDFLAGS=$1 /MACHINE:X86 /SUBSYSTEM:WINDOWS,5.01 /OSVERSION:5.01 ' + $YYDllLinkFlags)
+  $mk = $mk -replace '(?m)^LIB_LDFLAGS=(.*)$', ('LIB_LDFLAGS=$1 /MACHINE:X86 ' + $YYDllLinkFlags)
+  $mk = $mk -replace '(?m)^DSO_LDFLAGS=(.*)$', ('DSO_LDFLAGS=$1 /MACHINE:X86 ' + $YYDllLinkFlags)
+  $mk = $mk -replace '(?m)^EX_LIBS=(.*)$', 'EX_LIBS=$1 kernel32.lib libcmt.lib libvcruntime.lib libucrt.lib'
   Set-Content -Path $mkPath -Value $mk -Encoding ASCII
 
   Invoke-Checked "nmake" @("build_libs") $OpenSslBuild
