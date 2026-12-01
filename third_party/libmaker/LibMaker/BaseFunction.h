@@ -4,6 +4,12 @@
 #include <atlstr.h>
 #include <Shlwapi.h>
 #include <stdarg.h>
+#include <locale.h>
+#include <algorithm>
+#include <map>
+#include <set>
+#include <string>
+#include <vector>
 #include <utility>
 
 #pragma comment(lib, "Shlwapi.lib")
@@ -93,6 +99,29 @@ inline LSTATUS RegGetData(HKEY hKey, LPCWSTR subKey, LPCWSTR valName, CStringW& 
     st = RegGetValueW(hKey, subKey, valName, RRF_RT_ANY, &type, buf, &cb);
     out.ReleaseBuffer();
     return st;
+}
+
+inline BOOL IniGetValues(LPCWSTR szFile, LPCWSTR szSection, CStringW& out) {
+    DWORD cap = 65536;
+    for (;;) {
+        LPWSTR buf = out.GetBuffer(static_cast<int>(cap));
+        DWORD n = GetPrivateProfileSectionW(szSection, buf, cap, szFile);
+        if (n < cap - 2) {
+            out.ReleaseBufferSetLength(static_cast<int>(n + 1));
+            return n > 0;
+        }
+        out.ReleaseBuffer(0);
+        cap *= 2;
+        if (cap > 16 * 1024 * 1024) return FALSE;
+    }
+}
+
+inline BOOL IniReadString(LPCWSTR szFile, LPCWSTR szSection, LPCWSTR szKey, CStringW& out) {
+    DWORD cap = 4096;
+    LPWSTR buf = out.GetBuffer(static_cast<int>(cap));
+    DWORD n = GetPrivateProfileStringW(szSection, szKey, L"", buf, cap, szFile);
+    out.ReleaseBuffer(static_cast<int>(n));
+    return n > 0;
 }
 
 inline LSTATUS CreateFileByData(LPCWSTR szPath, const void* pData, DWORD cbData) {
@@ -186,4 +215,26 @@ inline PIMAGE_NT_HEADERS RtlImageNtHeader(PVOID Base) noexcept {
     auto nt = reinterpret_cast<PIMAGE_NT_HEADERS>(static_cast<BYTE*>(Base) + dos->e_lfanew);
     if (nt->Signature != IMAGE_NT_SIGNATURE) return nullptr;
     return nt;
+}
+
+inline PIMAGE_DATA_DIRECTORY IMAGE_FIRST_DIRECTORY(PIMAGE_NT_HEADERS nt) noexcept {
+    if (!nt) return nullptr;
+    if (nt->OptionalHeader.Magic == IMAGE_NT_OPTIONAL_HDR64_MAGIC) {
+        return reinterpret_cast<PIMAGE_NT_HEADERS64>(nt)->OptionalHeader.DataDirectory;
+    }
+    return reinterpret_cast<PIMAGE_NT_HEADERS32>(nt)->OptionalHeader.DataDirectory;
+}
+
+inline PVOID RtlImageRvaToVa(PIMAGE_NT_HEADERS NtHeaders, PVOID Base, ULONG Rva, PIMAGE_SECTION_HEADER* LastRvaSection) noexcept {
+    if (!NtHeaders || !Base || Rva == 0) return nullptr;
+    PIMAGE_SECTION_HEADER sec = IMAGE_FIRST_SECTION(NtHeaders);
+    WORD num = NtHeaders->FileHeader.NumberOfSections;
+    for (WORD i = 0; i < num; ++i, ++sec) {
+        DWORD span = sec->Misc.VirtualSize ? sec->Misc.VirtualSize : sec->SizeOfRawData;
+        if (Rva >= sec->VirtualAddress && Rva < sec->VirtualAddress + span) {
+            if (LastRvaSection) *LastRvaSection = sec;
+            return static_cast<BYTE*>(Base) + sec->PointerToRawData + (Rva - sec->VirtualAddress);
+        }
+    }
+    return nullptr;
 }
