@@ -70,7 +70,7 @@ jobs:
           if ($rc -ne 0) {
             $lines = Get-Content build-xp\build.log | Where-Object { $_.Trim() -ne "" }
             $tail = ($lines | Select-Object -Last 25) -join " | "
-            $errLines = ($lines | Where-Object { $_ -match '(error\s+[A-Z0-9]+:|fatal error|ERROR:|lld-link:|clang-cl:|NMAKE|CMake Error|This perl|Can''t locate|FAILED)' -and $_ -notmatch '0 Error\(s\)' -and $_ -notmatch 'not found\s*$' } | Select-Object -Last 10) -join " | "
+            $errLines = ($lines | Where-Object { $_ -match '(error\s+[A-Z0-9]+:|fatal error|ERROR:|lld-link:|clang-cl:|NMAKE|CMake Error|libucrt\.lib gmtime|FAILED)' -and $_ -notmatch '0 Error\(s\)' -and $_ -notmatch 'not found\s*$' } | Select-Object -Last 10) -join " | "
             if ($errLines) { Write-Host "::error::MATCHES: $errLines" }
             Write-Host "::error::TAIL: $tail"
             exit $rc

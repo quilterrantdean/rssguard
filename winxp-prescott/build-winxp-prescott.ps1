@@ -379,6 +379,12 @@ if (-not (Test-Path (Join-Path $VCLTLLibDir "libucrt.lib"))) {
   }
 }
 
+$libucrtCheck = (& dumpbin /linkermember:1 (Join-Path $VCLTLLibDir "libucrt.lib")) | Select-String "gmtime"
+Write-Host "libucrt.lib gmtime linker members: $($libucrtCheck -join ', ')"
+if (-not ($libucrtCheck | Where-Object { $_ -match '\b_gmtime\b' })) {
+  throw "VC-LTL5 libucrt.lib is missing _gmtime! Found: $($libucrtCheck -join ', ')"
+}
+
 # Activate VC-LTL5 (5.1.2600.0) and YY-Thunks (5.1.2600.0 x86) globally for all following stages!
 $env:WindowsTargetPlatformMinVersion = "5.1.2600.0"
 $env:SupportLTL = "msvcrt"
