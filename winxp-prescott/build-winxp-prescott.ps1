@@ -432,6 +432,7 @@ if (-not (Test-Path (Join-Path $OpenSslInstall "bin\libcrypto-3.dll"))) {
     "VC-WIN32",
     "shared",
     "no-tests",
+    "no-uplink",
     "--prefix=$prefixFwd",
     "--openssldir=$prefixFwd/ssl"
   ) $OpenSslBuild
