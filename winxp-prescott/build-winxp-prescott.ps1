@@ -559,6 +559,7 @@ QMAKE_LFLAGS                         += /MACHINE:X86 /OSVERSION:5.01
 QMAKE_LFLAGS_CONSOLE                  = /SUBSYSTEM:CONSOLE,5.01
 QMAKE_LFLAGS_WINDOWS                  = /SUBSYSTEM:WINDOWS,5.01
 QMAKE_LFLAGS_DLL                      = /DLL $YYDllLinkFlags
+QMAKE_LIBS                           += kernel32.lib
 "@
     $mkspecText = $mkspecText.Replace('load(qt_config)', "$xpPatchBlock`r`nload(qt_config)")
     Set-Content -Path $clangMkspec -Value $mkspecText -Encoding ASCII
