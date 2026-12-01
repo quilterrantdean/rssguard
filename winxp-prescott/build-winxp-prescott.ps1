@@ -35,7 +35,7 @@ if (-not $QtInstallDir) {
 
 $PrefixDir = Join-Path $WorkRoot "prefix"
 $PrescottCFlags = "-m32 /clang:-march=prescott /clang:-mtune=prescott /clang:-mfpmath=sse"
-$YYDllLinkFlags = "/SUBSYSTEM:WINDOWS,5.01 /OSVERSION:5.01 /ENTRY:DllMainCRTStartupForYY_Thunks /ALTERNATENAME:_YY_ThunksOriginalDllMainCRTStartup@12=__DllMainCRTStartup@12"
+$YYDllLinkFlags = "/SUBSYSTEM:WINDOWS,5.01 /OSVERSION:5.01 /INCLUDE:_DllMainCRTStartupForYY_Thunks@12 /ENTRY:DllMainCRTStartupForYY_Thunks /ALTERNATENAME:_YY_ThunksOriginalDllMainCRTStartup@12=__DllMainCRTStartup@12"
 
 New-Item -ItemType Directory -Force -Path $WorkRoot, $PrefixDir | Out-Null
 
@@ -385,7 +385,7 @@ if (-not ($libucrtCheck | Where-Object { $_ -match '\b_gmtime\b' })) {
   throw "VC-LTL5 libucrt.lib is missing _gmtime! Found: $($libucrtCheck -join ', ')"
 }
 
-# Quick smoke check: verify VC-LTL5 + YY-Thunks link with clang-cl + link.exe
+# Quick smoke check: verify VC-LTL5 + YY-Thunks link with clang-cl + link.exe (both EXE and minimal DLL)
 $smokeDir = Join-Path $WorkRoot "smoke-test"
 New-Item -ItemType Directory -Force -Path $smokeDir | Out-Null
 $smokeC = Join-Path $smokeDir "smoke.c"
@@ -394,6 +394,12 @@ $smokeMsvc = Join-Path $smokeDir "smoke_msvc.exe"
 Set-Content -Path $smokeC -Value "#include <time.h>`n#include <windows.h>`nint main(void){ struct tm t; time_t x=0; gmtime_s(&t,&x); return (int)GetTickCount64(); }`n" -Encoding ASCII
 Invoke-Checked "clang-cl" @("-m32", "/clang:-march=prescott", "/clang:-mtune=prescott", "/clang:-mfpmath=sse", "/MT", "/c", $smokeC, "/Fo$smokeObj")
 Invoke-Checked "link.exe" @("/nologo", "/MACHINE:X86", "/SUBSYSTEM:CONSOLE,5.01", "/OSVERSION:5.01", $smokeObj, "kernel32.lib", "/OUT:$smokeMsvc")
+$smokeDllC = Join-Path $smokeDir "smokedll.c"
+$smokeDllObj = Join-Path $smokeDir "smokedll.obj"
+$smokeDll = Join-Path $smokeDir "smokedll.dll"
+Set-Content -Path $smokeDllC -Value "#include <string.h>`n__declspec(dllexport) int foo(const char* s){ return (int)strlen(s); }`n" -Encoding ASCII
+Invoke-Checked "clang-cl" @("-m32", "/clang:-march=prescott", "/clang:-mtune=prescott", "/clang:-mfpmath=sse", "/MT", "/O2", "/c", $smokeDllC, "/Fo$smokeDllObj")
+Invoke-Checked "link.exe" (@("/nologo", "/DLL", "/MACHINE:X86") + ($YYDllLinkFlags -split ' ') + @($smokeDllObj, "kernel32.lib", "/OUT:$smokeDll"))
 
 # Activate VC-LTL5 (5.1.2600.0) and YY-Thunks (5.1.2600.0 x86) globally for all following stages!
 $env:WindowsTargetPlatformMinVersion = "5.1.2600.0"
