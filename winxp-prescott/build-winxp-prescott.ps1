@@ -133,6 +133,7 @@ if (-not (Test-Path $LibMakerExe)) {
   New-Item -ItemType Directory -Force -Path (Split-Path $LibMakerExe) | Out-Null
   Invoke-Checked "msbuild" @(
     (Join-Path $LibMakerRoot "LibMaker.sln"),
+    "/restore",
     "/t:Build",
     "/p:Configuration=Release",
     "/p:Platform=x86",

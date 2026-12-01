@@ -64,8 +64,10 @@ jobs:
           pwsh -NoProfile -ExecutionPolicy Bypass -File .\winxp-prescott\build-winxp-prescott.ps1 -SkipQtIfPresent *>&1 | Tee-Object -FilePath build-xp\build.log
           $rc = $LASTEXITCODE
           if ($rc -ne 0) {
-            $tail = Get-Content build-xp\build.log -Tail 8 | Where-Object { $_.Trim() -ne "" }
-            foreach ($line in $tail) {
+            $lines = Get-Content build-xp\build.log
+            $errLines = $lines | Where-Object { $_ -match '(error\s+[A-Z0-9]+:|fatal error|ERROR:|failed|Cannot open|is not recognized|not found)' -and $_ -notmatch '0 Error\(s\)' } | Select-Object -Last 6
+            $tail = $lines | Where-Object { $_.Trim() -ne "" } | Select-Object -Last 3
+            foreach ($line in ($errLines + $tail)) {
               Write-Host "::error::$line"
             }
             exit $rc
@@ -76,12 +78,13 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
+          GH_REPO: ${{ github.repository }}
         shell: pwsh
         run: |
           if (Test-Path build-xp\build.log) {
             $tail = (Get-Content build-xp\build.log -Tail 120) -join "`n"
             $body = "### Build failure log tail (run ``${{ github.run_id }}``)`n`n``````text`n$tail`n``````"
-            $body | gh pr comment $PR_NUMBER --body-file -
+            $body | gh pr comment $PR_NUMBER --repo $GH_REPO --body-file -
           }
 
       - name: Upload Windows XP Prescott artifacts
