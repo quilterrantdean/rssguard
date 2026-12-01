@@ -528,13 +528,14 @@ else {
     }
   }
 
-  # Patch qmake bootstrap Makefile.win32 so win32-clang-msvc compiles 32-bit x86 and links with MSVC link.exe
+  # Patch qmake bootstrap Makefile.win32 so win32-clang-msvc compiles 32-bit x86 (/MT) and links with MSVC link.exe + kernel32.lib
   $qmakeWin32Mk = Join-Path $QtSrcRoot "qtbase\qmake\Makefile.win32"
   $qmakeMkText = Get-Content -Path $qmakeWin32Mk -Raw
   if ($qmakeMkText -notmatch 'WINXP_PRESCOTT_QMAKE') {
-    $qmakeMkText = $qmakeMkText -replace '(?m)^CXX[ \t]*=[ \t]*clang-cl[ \t]*\r?$', "# WINXP_PRESCOTT_QMAKE`r`nCXX               = clang-cl -m32"
+    $qmakeMkText = $qmakeMkText -replace '(?m)^CXX[ \t]*=[ \t]*clang-cl[ \t]*\r?$', "# WINXP_PRESCOTT_QMAKE`r`nCXX               = clang-cl -m32 /MT"
     $qmakeMkText = $qmakeMkText -replace '(?m)^LINKER[ \t]*=[ \t]*lld-link[ \t]*\r?$', "LINKER            = link"
     $qmakeMkText = $qmakeMkText -replace '(?m)^LFLAGS[ \t]*=[ \t]*\r?$', "LFLAGS            = /MACHINE:X86 /SUBSYSTEM:CONSOLE,5.01 /OSVERSION:5.01"
+    $qmakeMkText = $qmakeMkText -replace '(?m)^LIBS[ \t]*=[ \t]*(.+)\r?$', 'LIBS        = $1 kernel32.lib'
     Set-Content -Path $qmakeWin32Mk -Value $qmakeMkText -Encoding ASCII
   }
 

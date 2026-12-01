@@ -69,8 +69,9 @@ jobs:
           $rc = $LASTEXITCODE
           if ($rc -ne 0) {
             $lines = Get-Content build-xp\build.log | Where-Object { $_.Trim() -ne "" }
-            $tail = ($lines | Select-Object -Last 25) -join " | "
-            $errLines = ($lines | Where-Object { $_ -match '(error\s+[A-Z0-9]+:|fatal error|ERROR:|lld-link:|clang-cl:|NMAKE|CMake Error|libucrt\.lib gmtime|Smoke |FAILED)' -and $_ -notmatch '0 Error\(s\)' -and $_ -notmatch 'not found\s*$' } | Select-Object -Last 10) -join " | "
+            $trim = { param($s) if ($s.Length -gt 220) { $s.Substring(0, 100) + ' ... ' + $s.Substring($s.Length - 110) } else { $s } }
+            $tail = ($lines | Select-Object -Last 16 | ForEach-Object { & $trim $_ }) -join " | "
+            $errLines = ($lines | Where-Object { $_ -cmatch '(error\s+[A-Z0-9]+:|fatal error|ERROR:|FAILED:|NMAKE :|CMake Error|Program .* ended with|Smoke |libucrt\.lib gmtime|Cannot |not found|Unsupported|Unknown option)' -and $_ -notmatch '0 Error\(s\)' -and $_ -notmatch 'warning ' } | Select-Object -Last 12 | ForEach-Object { & $trim $_ }) -join " | "
             if ($errLines) { Write-Host "::error::MATCHES: $errLines" }
             Write-Host "::error::TAIL: $tail"
             exit $rc
