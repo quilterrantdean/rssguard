@@ -2,9 +2,9 @@ name: RSS Guard Windows XP (Pentium 4 HT Prescott)
 
 on:
   push:
-    branches: ["*"]
+    branches: ["**"]
   pull_request:
-    branches: ["*"]
+    branches: ["**"]
   workflow_dispatch:
 
 concurrency:
