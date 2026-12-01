@@ -7,8 +7,8 @@ set(CMAKE_SYSTEM_PROCESSOR x86)
 
 set(CMAKE_C_COMPILER "clang-cl" CACHE FILEPATH "C compiler")
 set(CMAKE_CXX_COMPILER "clang-cl" CACHE FILEPATH "C++ compiler")
-set(CMAKE_LINKER "lld-link" CACHE FILEPATH "Linker")
-set(CMAKE_AR "llvm-lib" CACHE FILEPATH "Archiver")
+set(CMAKE_LINKER "link" CACHE FILEPATH "Linker")
+set(CMAKE_AR "lib" CACHE FILEPATH "Archiver")
 
 # Override MSVC default subsystem flags so both GUI and console executables target Windows XP (5.01).
 set(CMAKE_USER_MAKE_RULES_OVERRIDE "${CMAKE_CURRENT_LIST_DIR}/rules-override.cmake")

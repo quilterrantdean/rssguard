@@ -385,23 +385,15 @@ if (-not ($libucrtCheck | Where-Object { $_ -match '\b_gmtime\b' })) {
   throw "VC-LTL5 libucrt.lib is missing _gmtime! Found: $($libucrtCheck -join ', ')"
 }
 
-# Quick smoke check: verify VC-LTL5 + YY-Thunks link with clang-cl + link.exe (and log lld-link behavior)
+# Quick smoke check: verify VC-LTL5 + YY-Thunks link with clang-cl + link.exe
 $smokeDir = Join-Path $WorkRoot "smoke-test"
 New-Item -ItemType Directory -Force -Path $smokeDir | Out-Null
 $smokeC = Join-Path $smokeDir "smoke.c"
 $smokeObj = Join-Path $smokeDir "smoke.obj"
 $smokeMsvc = Join-Path $smokeDir "smoke_msvc.exe"
-$smokeLld = Join-Path $smokeDir "smoke_lld.exe"
 Set-Content -Path $smokeC -Value "#include <time.h>`n#include <windows.h>`nint main(void){ struct tm t; time_t x=0; gmtime_s(&t,&x); return (int)GetTickCount64(); }`n" -Encoding ASCII
 Invoke-Checked "clang-cl" @("-m32", "/clang:-march=prescott", "/clang:-mtune=prescott", "/clang:-mfpmath=sse", "/MT", "/c", $smokeC, "/Fo$smokeObj")
-& link.exe /nologo /MACHINE:X86 /SUBSYSTEM:CONSOLE,5.01 /OSVERSION:5.01 "$smokeObj" kernel32.lib "/OUT:$smokeMsvc"
-$msvcExit = $LASTEXITCODE
-Write-Host "Smoke link.exe exit code: $msvcExit"
-if ($msvcExit -ne 0) {
-  throw "Smoke test with link.exe failed!"
-}
-& lld-link /nologo /MACHINE:X86 /SUBSYSTEM:CONSOLE,5.01 /OSVERSION:5.01 "$smokeObj" kernel32.lib "/OUT:$smokeLld"
-Write-Host "Smoke lld-link exit code: $LASTEXITCODE"
+Invoke-Checked "link.exe" @("/nologo", "/MACHINE:X86", "/SUBSYSTEM:CONSOLE,5.01", "/OSVERSION:5.01", $smokeObj, "kernel32.lib", "/OUT:$smokeMsvc")
 
 # Activate VC-LTL5 (5.1.2600.0) and YY-Thunks (5.1.2600.0 x86) globally for all following stages!
 $env:WindowsTargetPlatformMinVersion = "5.1.2600.0"
@@ -530,14 +522,28 @@ else {
     }
   }
 
-  # Customize win32-clang-msvc for XP (5.01), /MT (VC-LTL5), YY-Thunks DLL entry, and Prescott optimization.
+  # Patch qmake bootstrap Makefile.win32 so win32-clang-msvc compiles 32-bit x86 and links with MSVC link.exe
+  $qmakeWin32Mk = Join-Path $QtSrcRoot "qtbase\qmake\Makefile.win32"
+  $qmakeMkText = Get-Content -Path $qmakeWin32Mk -Raw
+  if ($qmakeMkText -notmatch 'WINXP_PRESCOTT_QMAKE') {
+    $qmakeMkText = $qmakeMkText -replace '(?m)^CXX[ \t]*=[ \t]*clang-cl[ \t]*\r?$', "# WINXP_PRESCOTT_QMAKE`r`nCXX               = clang-cl -m32"
+    $qmakeMkText = $qmakeMkText -replace '(?m)^LINKER[ \t]*=[ \t]*lld-link[ \t]*\r?$', "LINKER            = link"
+    $qmakeMkText = $qmakeMkText -replace '(?m)^LFLAGS[ \t]*=[ \t]*\r?$', "LFLAGS            = /MACHINE:X86 /SUBSYSTEM:CONSOLE,5.01 /OSVERSION:5.01"
+    Set-Content -Path $qmakeWin32Mk -Value $qmakeMkText -Encoding ASCII
+  }
+
+  # Customize win32-clang-msvc for x86 XP (5.01), /MT (VC-LTL5), link.exe, YY-Thunks DLL entry, and Prescott optimization.
   $clangMkspec = Join-Path $QtSrcRoot "qtbase\mkspecs\win32-clang-msvc\qmake.conf"
   $mkspecText = Get-Content -Path $clangMkspec -Raw
   if ($mkspecText -notmatch 'WINXP_PRESCOTT_PATCHED') {
     $xpPatchBlock = @"
 # WINXP_PRESCOTT_PATCHED
-QMAKE_CFLAGS                         += -m32 /clang:-march=prescott /clang:-mtune=prescott /clang:-mfpmath=sse
-QMAKE_CXXFLAGS                       += -m32 /clang:-march=prescott /clang:-mtune=prescott /clang:-mfpmath=sse
+QMAKE_CC                              = clang-cl -m32
+QMAKE_CXX                             = `$`$QMAKE_CC
+QMAKE_LINK                            = link
+QMAKE_LIB                             = lib /NOLOGO
+QMAKE_CFLAGS                         += /clang:-march=prescott /clang:-mtune=prescott /clang:-mfpmath=sse
+QMAKE_CXXFLAGS                       += /clang:-march=prescott /clang:-mtune=prescott /clang:-mfpmath=sse
 QMAKE_CFLAGS_RELEASE                  = `$`$QMAKE_CFLAGS_OPTIMIZE -MT
 QMAKE_CFLAGS_RELEASE_WITH_DEBUGINFO   = `$`$QMAKE_CFLAGS_OPTIMIZE -Zi -MT
 QMAKE_CXXFLAGS_RELEASE                = `$`$QMAKE_CFLAGS_RELEASE
@@ -723,7 +729,11 @@ Invoke-Checked $windeployqt @(
 )
 
 # Deploy runtime DLLs for zlib, OpenSSL 3, MariaDB Connector/C, and qsqlmysql
-Copy-Item (Join-Path $PrefixDir "bin\zlib1.dll") $AppStageDir -Force
+$zlibDll = Get-ChildItem -Path (Join-Path $PrefixDir "bin") -Filter "zlib*.dll" | Select-Object -First 1
+if (-not $zlibDll) {
+  throw "zlib DLL not found under $(Join-Path $PrefixDir 'bin')"
+}
+Copy-Item $zlibDll.FullName $AppStageDir -Force
 Copy-Item (Join-Path $PrefixDir "bin\libcrypto-3.dll") $AppStageDir -Force
 Copy-Item (Join-Path $PrefixDir "bin\libssl-3.dll") $AppStageDir -Force
 
