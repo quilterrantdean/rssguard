@@ -385,6 +385,19 @@ if (-not ($libucrtCheck | Where-Object { $_ -match '\b_gmtime\b' })) {
   throw "VC-LTL5 libucrt.lib is missing _gmtime! Found: $($libucrtCheck -join ', ')"
 }
 
+# Quick smoke check: verify VC-LTL5 + YY-Thunks link with clang-cl + link.exe (and log lld-link behavior)
+$smokeDir = Join-Path $WorkRoot "smoke-test"
+New-Item -ItemType Directory -Force -Path $smokeDir | Out-Null
+Set-Content -Path (Join-Path $smokeDir "smoke.c") -Value "#include <time.h>`n#include <windows.h>`nint main(void){ struct tm t; time_t x=0; gmtime_s(&t,&x); return (int)GetTickCount64(); }`n" -Encoding ASCII
+Invoke-Checked "clang-cl" @("-m32", "/clang:-march=prescott", "/clang:-mtune=prescott", "/clang:-mfpmath=sse", "/MT", "/c", (Join-Path $smokeDir "smoke.c"), "/Fo$(Join-Path $smokeDir 'smoke.obj')")
+& link.exe /nologo /MACHINE:X86 /SUBSYSTEM:CONSOLE,5.01 /OSVERSION:5.01 (Join-Path $smokeDir "smoke.obj") kernel32.lib /OUT:(Join-Path $smokeDir "smoke_msvc.exe")
+Write-Host "Smoke link.exe exit code: $LASTEXITCODE"
+if ($LASTEXITCODE -ne 0) {
+  throw "Smoke test with link.exe failed!"
+}
+& lld-link /nologo /MACHINE:X86 /SUBSYSTEM:CONSOLE,5.01 /OSVERSION:5.01 (Join-Path $smokeDir "smoke.obj") kernel32.lib /OUT:(Join-Path $smokeDir "smoke_lld.exe")
+Write-Host "Smoke lld-link exit code: $LASTEXITCODE"
+
 # Activate VC-LTL5 (5.1.2600.0) and YY-Thunks (5.1.2600.0 x86) globally for all following stages!
 $env:WindowsTargetPlatformMinVersion = "5.1.2600.0"
 $env:SupportLTL = "msvcrt"
@@ -447,15 +460,15 @@ if (-not (Test-Path (Join-Path $OpenSslInstall "bin\libcrypto-3.dll"))) {
   $mkPath = Join-Path $OpenSslBuild "makefile"
   $mk = Get-Content -Path $mkPath -Raw
   $mk = $mk -replace '(?m)^CC=.*$', 'CC="clang-cl"'
-  $mk = $mk -replace '(?m)^LD=.*$', 'LD="lld-link"'
-  $mk = $mk -replace '(?m)^AR=.*$', 'AR="llvm-lib"'
+  $mk = $mk -replace '(?m)^LD=.*$', 'LD="link"'
+  $mk = $mk -replace '(?m)^AR=.*$', 'AR="lib"'
   $mk = $mk -replace '(?m)^CFLAGS=(.*)$', "CFLAGS=`$1 $PrescottCFlags"
   $mk = $mk -replace '/MD\b', '/MT'
   $mk = $mk -replace '/subsystem:console', '/SUBSYSTEM:CONSOLE,5.01 /OSVERSION:5.01'
   $mk = $mk -replace '(?m)^BIN_LDFLAGS=(.*)$', 'BIN_LDFLAGS=$1 /MACHINE:X86 /SUBSYSTEM:CONSOLE,5.01 /OSVERSION:5.01'
   $mk = $mk -replace '(?m)^LIB_LDFLAGS=(.*)$', ('LIB_LDFLAGS=$1 /MACHINE:X86 ' + $YYDllLinkFlags)
   $mk = $mk -replace '(?m)^DSO_LDFLAGS=(.*)$', ('DSO_LDFLAGS=$1 /MACHINE:X86 ' + $YYDllLinkFlags)
-  $mk = $mk -replace '(?m)^EX_LIBS=(.*)$', 'EX_LIBS=$1 kernel32.lib libcmt.lib libvcruntime.lib libucrt.lib'
+  $mk = $mk -replace '(?m)^EX_LIBS=(.*)$', 'EX_LIBS=$1 kernel32.lib'
   Set-Content -Path $mkPath -Value $mk -Encoding ASCII
 
   Invoke-Checked "nmake" @("build_libs") $OpenSslBuild
