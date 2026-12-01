@@ -146,12 +146,13 @@ $YYObjDir = Join-Path $WorkRoot "yy-thunks\objs\x86"
 if (-not (Test-Path (Join-Path $YYLibDir "kernel32.lib"))) {
   New-Item -ItemType Directory -Force -Path $YYLibDir, $YYObjDir | Out-Null
 
-  # Generate YY_Thunks_List.hpp from src/Thunks/*.hpp
+  # Generate YY_Thunks_List.hpp inside src\Thunks\ from src\Thunks\*.hpp
   $thunksSrcDir = Join-Path $YYThunksRoot "src"
-  $listHeader = Join-Path $thunksSrcDir "YY_Thunks_List.hpp"
-  $thunkIncludes = Get-ChildItem -Path (Join-Path $thunksSrcDir "Thunks") -Filter "*.hpp" | Sort-Object Name | ForEach-Object {
-    "#include `"Thunks/$($_.Name)`""
-  }
+  $listHeader = Join-Path $thunksSrcDir "Thunks\YY_Thunks_List.hpp"
+  $thunkIncludes = Get-ChildItem -Path (Join-Path $thunksSrcDir "Thunks") -Filter "*.hpp" |
+    Where-Object { $_.Name -ne "YY_Thunks_List.hpp" } |
+    Sort-Object Name |
+    ForEach-Object { "#include `"Thunks/$($_.Name)`"" }
   Set-Content -Path $listHeader -Value ($thunkIncludes -join "`r`n") -Encoding UTF8
 
   $yyIncSaved = $env:INCLUDE
@@ -261,6 +262,7 @@ if (-not (Test-Path (Join-Path $VCLTLLibDir "libucrt.lib"))) {
         "/p:Configuration=$cfg",
         "/p:Platform=Win32",
         "/p:WindowsTargetPlatformMinVersion=5.1.2600.0",
+        "/p:SolutionDir=$VCLTLRoot\",
         "/m",
         "/nologo"
       )
@@ -526,6 +528,7 @@ if (Test-Path $AppStageDir) {
   Remove-Item -Path $AppStageDir -Recurse -Force
 }
 
+$GoXpExe = Join-Path $GoXpRoot "bin\go.exe"
 $env:PATH = "$(Join-Path $QtInstallDir 'bin');$(Join-Path $PrefixDir 'bin');$env:PATH"
 
 Invoke-Checked "cmake" @(
@@ -537,6 +540,7 @@ Invoke-Checked "cmake" @(
   "-DCMAKE_INSTALL_PREFIX=$AppStageDir",
   "-DCMAKE_PREFIX_PATH=$QtInstallDir;$PrefixDir",
   "-DZLIB_ROOT=$PrefixDir",
+  "-DGO_EXECUTABLE=$GoXpExe",
   "-DBUILD_WITH_QT6=OFF",
   "-DWEB_ARTICLE_VIEWER_WEBENGINE=OFF",
   "-DENABLE_COMPRESSED_SITEMAP=ON",
