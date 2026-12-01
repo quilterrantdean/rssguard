@@ -535,7 +535,7 @@ else {
     $qmakeMkText = $qmakeMkText -replace '(?m)^CXX[ \t]*=[ \t]*clang-cl[ \t]*\r?$', "# WINXP_PRESCOTT_QMAKE`r`nCXX               = clang-cl -m32 /MT"
     $qmakeMkText = $qmakeMkText -replace '(?m)^LINKER[ \t]*=[ \t]*lld-link[ \t]*\r?$', "LINKER            = link"
     $qmakeMkText = $qmakeMkText -replace '(?m)^LFLAGS[ \t]*=[ \t]*\r?$', "LFLAGS            = /MACHINE:X86 /SUBSYSTEM:CONSOLE,5.01 /OSVERSION:5.01"
-    $qmakeMkText = $qmakeMkText -replace '(?m)^LIBS[ \t]*=[ \t]*(.+)\r?$', 'LIBS        = $1 kernel32.lib'
+    $qmakeMkText = $qmakeMkText -replace '(?m)^LIBS[ \t]*=[ \t]*([^\r\n]+)\r?$', 'LIBS        = $1 kernel32.lib'
     Set-Content -Path $qmakeWin32Mk -Value $qmakeMkText -Encoding ASCII
   }
 
