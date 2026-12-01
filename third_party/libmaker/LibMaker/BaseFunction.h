@@ -3,6 +3,7 @@
 #include <Windows.h>
 #include <atlstr.h>
 #include <Shlwapi.h>
+#include <Shlobj.h>
 #include <stdarg.h>
 #include <locale.h>
 #include <algorithm>
@@ -13,6 +14,7 @@
 #include <utility>
 
 #pragma comment(lib, "Shlwapi.lib")
+#pragma comment(lib, "Shell32.lib")
 
 #ifndef StaticStrLen
 #define StaticStrLen(str) (_countof(str) - 1)
@@ -124,7 +126,24 @@ inline BOOL IniReadString(LPCWSTR szFile, LPCWSTR szSection, LPCWSTR szKey, CStr
     return n > 0;
 }
 
+inline LSTATUS CreateRoot(LPCWSTR szPath) {
+    if (!szPath || !*szPath) return ERROR_INVALID_PARAMETER;
+    CStringW dir(szPath);
+    int slash = dir.ReverseFind(L'\\');
+    int fslash = dir.ReverseFind(L'/');
+    if (fslash > slash) slash = fslash;
+    if (slash < 0) return ERROR_SUCCESS;
+    dir = dir.Left(slash);
+    dir.Replace(L'/', L'\\');
+    if (dir.IsEmpty()) return ERROR_SUCCESS;
+    int res = SHCreateDirectoryExW(nullptr, dir, nullptr);
+    return (res == ERROR_SUCCESS || res == ERROR_ALREADY_EXISTS || res == ERROR_FILE_EXISTS)
+               ? ERROR_SUCCESS
+               : static_cast<LSTATUS>(res);
+}
+
 inline LSTATUS CreateFileByData(LPCWSTR szPath, const void* pData, DWORD cbData) {
+    CreateRoot(szPath);
     HANDLE h = CreateFileW(szPath, GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
     if (h == INVALID_HANDLE_VALUE) return GetLastError_s();
     DWORD written = 0;
