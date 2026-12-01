@@ -323,7 +323,7 @@ def patch_syscall_dll(goroot: str) -> None:
         "}",
         "func loadsystemlibrary(filename *uint16) (uintptr, Errno) {\n"
         "\tconst _LOAD_LIBRARY_SEARCH_SYSTEM32 = 0x00000800\n"
-        "\thandle, _, err := SyscallN(uintptr(__LoadLibraryExW), uintptr(unsafe.Pointer(filename)), 0, _LOAD_LIBRARY_SEARCH_SYSTEM32)\n"
+        "\thandle, _, _ := SyscallN(uintptr(__LoadLibraryExW), uintptr(unsafe.Pointer(filename)), 0, _LOAD_LIBRARY_SEARCH_SYSTEM32)\n"
         "\tif handle == 0 {\n"
         "\t\treturn loadlibrary(filename)\n"
         "\t}\n"

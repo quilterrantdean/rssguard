@@ -738,10 +738,16 @@ Invoke-Checked $windeployqt @(
   "--no-opengl-sw",
   "--no-webkit2",
   "--no-quick-import",
+  "--release",
   "--dir", $AppStageDir,
   (Join-Path $AppStageDir "rssguard.exe"),
-  (Join-Path $AppStageDir "rssguard.dll")
+  (Join-Path $AppStageDir "rssguard.dll"),
+  (Join-Path $AppStageDir "plugins")
 )
+
+# Remove unneeded SQL drivers if windeployqt deployed them
+Remove-Item (Join-Path $AppStageDir "sqldrivers\qsqlodbc.dll") -ErrorAction SilentlyContinue
+Remove-Item (Join-Path $AppStageDir "sqldrivers\qsqlpsql.dll") -ErrorAction SilentlyContinue
 
 # Deploy runtime DLLs for zlib, OpenSSL 3, MariaDB Connector/C, and qsqlmysql
 $zlibDll = Get-ChildItem -Path (Join-Path $PrefixDir "bin") -Filter "zlib*.dll" | Select-Object -First 1
